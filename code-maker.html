@@ -1,0 +1,37 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>কোড বানানোর পাতা</title>
+<style>body{margin:0 auto;max-width:480px;padding:16px;font-family:sans-serif;background:#f6f1e7;color:#1f2d28;line-height:1.7}
+h1{font-size:1.4rem;text-align:center}section{background:#fff;border:1px solid #e6dccb;border-radius:18px;padding:14px;margin-bottom:14px}
+button,input,textarea{font:inherit;width:100%;box-sizing:border-box;border-radius:12px;border:1px solid #e6dccb;padding:10px;margin:6px 0}
+button{background:#146c54;color:#fff;font-weight:700}textarea{word-break:break-all}[hidden]{display:none}</style></head><body>
+<h1>🔑 অ্যাক্টিভেশন কোড</h1>
+<section id="setup"><b>প্রথমবার</b><p>আপনার গোপন চাবি এই ফোনে তৈরি হবে।</p><button id="make">আমার চাবি তৈরি করুন</button>
+<p>আগের চাবি থাকলে নিচে বসিয়ে ফেরত আনুন।</p><textarea id="in" rows="3" aria-label="গোপন চাবির ব্যাকআপ"></textarea><button id="load">চাবি ফেরত আনুন</button></section>
+<div id="main" hidden>
+<section><b>ক্রেতার কোড বানান</b><input id="dev" placeholder="ক্রেতার ফোন কোড" autocapitalize="characters" aria-label="ক্রেতার ফোন কোড"><button id="sign">কোড বানান</button><textarea id="out" rows="3" readonly aria-label="অ্যাক্টিভেশন কোড"></textarea><button id="copy">কপি করুন</button></section>
+<section><b>১. খোলা চাবি</b> (এটি Claude-কে পাঠাবেন)<textarea id="pub" rows="3" readonly aria-label="খোলা চাবি"></textarea><button id="cpub">খোলা চাবি কপি করুন</button></section>
+<section><b>২. গোপন চাবির ব্যাকআপ</b><p style="color:#b4432f">কাউকে পাঠাবেন না, Claude-কেও না। নিজের কাছে রাখুন।</p><button id="show">গোপন চাবি দেখান</button><textarea id="sec" rows="3" readonly hidden aria-label="গোপন চাবি"></textarea></section></div>
+<p id="msg" role="status"></p>
+<script>
+const $=id=>document.getElementById(id),A={name:'ECDSA',namedCurve:'P-256'},K='t365-seller-key';
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const say=t=>$('msg').textContent=t;
+let priv;
+async function use(j){
+  priv=await crypto.subtle.importKey('jwk',j,A,false,['sign']);
+  $('pub').value=j.x+'.'+j.y;$('sec').value=JSON.stringify(j);$('setup').hidden=true;$('main').hidden=false;
+}
+$('make').onclick=async()=>{
+  const p=await crypto.subtle.generateKey(A,true,['sign','verify']),j=await crypto.subtle.exportKey('jwk',p.privateKey);
+  localStorage.setItem(K,JSON.stringify(j));await use(j);say('✓ চাবি তৈরি হয়েছে। এখনই ব্যাকআপ রাখুন।');
+};
+$('load').onclick=async()=>{try{const j=JSON.parse($('in').value);await use(j);localStorage.setItem(K,JSON.stringify(j));say('✓ চাবি ফেরত এলো।')}catch(e){say('লেখাটি ঠিক নেই।')}};
+$('sign').onclick=async()=>{
+  const d=$('dev').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(d.length!==8)return say('ফোন কোড ৮ অক্ষরের হবে।');
+  $('out').value=b64(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},priv,new TextEncoder().encode('t365:'+d)));say('✓ কোড তৈরি।');
+};
+const copy=async id=>{$(id).select();try{await navigator.clipboard.writeText($(id).value);say('কপি হয়েছে ✓')}catch(e){say('লেখাটি বেছে নিজে কপি করুন।')}};
+$('copy').onclick=()=>copy('out');$('cpub').onclick=()=>copy('pub');
+$('show').onclick=()=>{$('sec').hidden=!$('sec').hidden};
+try{const s=localStorage.getItem(K);if(s)use(JSON.parse(s))}catch(e){}
+</script></body></html>
